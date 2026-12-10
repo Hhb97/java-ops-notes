@@ -48,7 +48,10 @@
   /* ================= 顶部分类 & 侧边栏 ================= */
   // 顶部只放 5 个学习阶段标签，每个标签下挂 2～4 个分类；分类名与 id 见 assets/nav.js
   var TAB_GROUPS = [
-    { title: '运维实战', ids: ['ops'] }
+    { title: '主线与速查', ids: ['ops'] },
+    { title: 'JVM 与内存', ids: ['jvm'] },
+    { title: '部署与发布', ids: ['deploy'] },
+    { title: '监控与排障', ids: ['observe', 'trouble'] }
   ];
   (function buildTabs() {
     var byId = {}, used = {};
