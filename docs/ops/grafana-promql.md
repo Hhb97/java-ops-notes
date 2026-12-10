@@ -113,6 +113,41 @@ sum by (version) (rate(http_request_duration_seconds_sum[5m]))
 - 面板命名统一规范：`[层级] 服务名 - 主题`，如 `L2 order-service JVM`。
 - 给每个面板写一段说明（Description），解释指标含义与正常范围，降低新人理解成本。
 
+## 六、rate、increase 与 irate 的区别
+
+三个函数看着像，用错了图就不对：
+
+<figure class="fig">
+<svg viewBox="0 0 760 282" class="dg" role="img" aria-label="图 2：rate、increase、irate 三个函数的差别与适用场景">
+<text class="th" x="380" y="28" text-anchor="middle">三个函数看着像，用错了图就不对</text>
+<rect class="b1" x="40" y="62" width="170" height="38" rx="8"/>
+<text class="ts" x="125" y="81" text-anchor="middle" dominant-baseline="middle">rate</text>
+<text class="ta" x="230" y="86">窗口内的平均每秒增量，日常都用它</text>
+<rect class="b2" x="40" y="108" width="170" height="38" rx="8"/>
+<text class="ts" x="125" y="127" text-anchor="middle" dominant-baseline="middle">increase</text>
+<text class="ta" x="230" y="132">窗口内的总增量，算「这一小时出了多少错」</text>
+<rect class="b3" x="40" y="154" width="170" height="38" rx="8"/>
+<text class="ts" x="125" y="173" text-anchor="middle" dominant-baseline="middle">irate</text>
+<text class="ta" x="230" y="178">只看最后两个点，毛刺多，不适合告警</text>
+<text class="ta" x="380" y="214" text-anchor="middle">三个都要求窗口至少是抓取间隔的四倍，否则点数不够</text>
+<rect class="bg" x="40" y="228" width="680" height="46" rx="9"/>
+<text class="ts" x="380" y="246" text-anchor="middle" dominant-baseline="middle">计数器重置时 rate 和 increase 会自动补偿，irate 不会</text>
+<text class="ts" x="380" y="266" text-anchor="middle" dominant-baseline="middle">看「有没有在涨」用 rate，看「一共多少」用 increase</text>
+</svg>
+<figcaption>图 2：告警一律用 rate，报表用 increase，irate 只适合看瞬时形状</figcaption>
+</figure>
+
+```promql
+# 看趋势、配告警：平滑，窗口取抓取间隔的四倍以上
+rate(http_server_requests_seconds_count[5m])
+
+# 看总量、出报表：这一小时一共多少次
+increase(http_server_requests_seconds_count[1h])
+
+# 看瞬时形状：毛刺多，只适合排查时肉眼看
+irate(http_server_requests_seconds_count[5m])
+```
+
 ## 深化：指标不是越多越好
 
 - 每块面板都应回答一个具体问题；无法驱动行动的图会稀释注意力，最终没人看。

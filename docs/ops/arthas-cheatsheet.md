@@ -109,6 +109,36 @@ jad com.example.OrderService      # 反编译核对逻辑
 | `-b` | 显示阻塞源头（`thread`） |
 | `--event cpu/alloc` | 火焰图事件类型（`profiler`） |
 
+## 五、命令的开销分级
+
+同样是 Arthas 的命令，对线上服务的影响差很远：
+
+<figure class="fig">
+<svg viewBox="0 0 760 282" class="dg" role="img" aria-label="图 2：Arthas 命令按对线上服务的开销分成三级">
+<text class="th" x="380" y="28" text-anchor="middle">Arthas 的命令不是都一样便宜</text>
+<rect class="b2" x="40" y="62" width="170" height="38" rx="8"/>
+<text class="ts" x="125" y="81" text-anchor="middle" dominant-baseline="middle">只读类</text>
+<text class="ta" x="230" y="86">dashboard、thread、jvm，几乎没开销</text>
+<rect class="b3" x="40" y="108" width="170" height="38" rx="8"/>
+<text class="ts" x="125" y="127" text-anchor="middle" dominant-baseline="middle">字节码增强类</text>
+<text class="ta" x="230" y="132">watch、trace、tt，会改字节码，有开销</text>
+<rect class="b4" x="40" y="154" width="170" height="38" rx="8"/>
+<text class="ts" x="125" y="173" text-anchor="middle" dominant-baseline="middle">高开销类</text>
+<text class="ta" x="230" y="178">profiler、heapdump，会明显影响服务</text>
+<text class="ta" x="380" y="214" text-anchor="middle">watch 加在高频方法上，等于给每次调用都加一道拦截</text>
+<rect class="bg" x="40" y="228" width="680" height="46" rx="9"/>
+<text class="ts" x="380" y="246" text-anchor="middle" dominant-baseline="middle">所以 watch 和 trace 一定要带条件和次数限制，查完立刻停</text>
+<text class="ts" x="380" y="266" text-anchor="middle" dominant-baseline="middle">退出时记得 stop 或 shutdown，否则增强过的字节码会一直留着</text>
+</svg>
+<figcaption>图 2：只读的随便用，增强的要带限制，高开销的先摘流量</figcaption>
+</figure>
+
+三条配套习惯：
+
+- **增强类命令永远带 `-n` 限次数**。`watch Foo bar '{params,returnObj}' -n 5` 抓 5 次就自动停，比靠手动 `Ctrl+C` 可靠。
+- **带条件过滤**。`-e` 只看异常、`'params[0] > 100'` 只看特定入参，能把触发次数降几个数量级。
+- **退出前 `stop`**。只关终端不等于卸载增强，`stop` 才会把改过的字节码还原。
+
 ## 深化：命令开销与观测的边界
 
 - `trace`、`watch`、`tt` 通过字节码增强插入探针，高频方法上会有额外开销；**定位问题后立刻停止**。
